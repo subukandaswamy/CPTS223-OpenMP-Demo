@@ -1,4 +1,4 @@
-# F26 CPTS 223: OpenMP Demos
+# CPTS 223: OpenMP Demos
 
 Demo programs shown in the Parallel Computing lectures of CPTS 223 (Advanced Data Structures in C++), Fall 2026, at Washington State University. They are run live in GitHub Codespaces during lecture. This repository is for those in-class demos only; it is not an assignment and nothing here is submitted.
 
