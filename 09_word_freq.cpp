@@ -1,14 +1,18 @@
-// Word frequency with unordered_map, three versions:
+// Word frequency with unordered_map:
 //   1. sequential
-//   2. one shared map, protected by a lock
-//   3. one map per thread, merged at the end
-// Versions 2 and 3 run with 1, 2 and 4 threads. Times for versions 1 and 3 are the best of 3 runs.
+//   2. just a pragma: one shared map, no protection (a race; run with: ./09_word_freq race)
+//   3. one shared map, protected by critical
+//   4. one shared map, protected by a lock
+//   5. one map per thread, merged at the end
+// Versions 3 to 5 run with 1, 2 and 4 threads. Times for versions 1 and 5 are the best of 3 runs.
 #include <iostream>
 #include <iomanip>
 #include <string>
 #include <vector>
 #include <unordered_map>
 #include <omp.h>
+#include <csignal>
+#include <unistd.h>
 
 using Counts = std::unordered_map<std::string, int>;
 
@@ -30,6 +34,38 @@ Counts sequential(const std::vector<std::string>& words) {
     Counts count;
     for (long i = 0; i < (long)words.size(); i++) {
         count[words[i]]++;
+    }
+    return count;
+}
+
+// The race can break the map's insides: wrong counts, a crash, or a loop that never ends.
+// These handlers make the last two print a message instead of hanging or dying silently.
+void on_crash(int) {
+    const char msg[] = "Crashed: the threads broke the map's insides\n";
+    [[maybe_unused]] ssize_t r = write(1, msg, sizeof msg - 1);
+    _exit(1);
+}
+void on_timeout(int) {
+    const char msg[] = "Stuck for 5 seconds: the threads broke the map's insides, stopping\n";
+    [[maybe_unused]] ssize_t r = write(1, msg, sizeof msg - 1);
+    _exit(1);
+}
+
+Counts shared_map_race(const std::vector<std::string>& words) {
+    Counts count;
+    #pragma omp parallel for
+    for (long i = 0; i < (long)words.size(); i++) {
+        count[words[i]]++;                         // every thread updates the same map
+    }
+    return count;
+}
+
+Counts shared_map_with_critical(const std::vector<std::string>& words, int p) {
+    Counts count;
+    #pragma omp parallel for num_threads(p)
+    for (long i = 0; i < (long)words.size(); i++) {
+        #pragma omp critical
+        count[words[i]]++;                         // one thread at a time
     }
     return count;
 }
@@ -77,9 +113,23 @@ double best_of(int runs, F run, Counts& result) {
     return best;
 }
 
-int main() {
+int main(int argc, char* argv[]) {
     const long COUNT = 8000000;
     std::vector<std::string> words = make_words(COUNT);
+
+    if (argc > 1 && std::string(argv[1]) == "race") {
+        std::cout << "Just a pragma, one shared map, " << omp_get_max_threads() << " threads" << std::endl;
+        std::signal(SIGSEGV, on_crash);
+        std::signal(SIGABRT, on_crash);
+        std::signal(SIGALRM, on_timeout);
+        alarm(5);                                  // give up after 5 seconds
+        Counts got = shared_map_race(words);
+        long total = 0;
+        for (const auto& [word, n] : got) total += n;   // a broken map can loop here too
+        std::cout << "Words counted: " << total << " of " << COUNT << std::endl;
+        _exit(0);                                  // skip freeing a possibly broken map
+    }
+
     std::cout << "Words: " << COUNT << "   Cores: " << omp_get_num_procs() << "\n\n";
     std::cout << "version              threads   time (s)   speedup\n";
 
@@ -89,12 +139,12 @@ int main() {
               << "sequential                 1   " << std::setw(8) << t_seq << "      1.00\n";
 
     bool all_same = true;
-    const char* names[] = { "one map + lock    ", "one map per thread" };
-    for (int v = 0; v < 2; v++) {
+    const char* names[] = { "one map + critical", "one map + lock    ", "one map per thread" };
+    for (int v = 0; v < 3; v++) {
         for (int p = 1; p <= 4; p *= 2) {
-            double t = (v == 0)
-                ? best_of(1, [&] { return shared_map_with_lock(words, p); }, got)
-                : best_of(3, [&] { return map_per_thread(words, p); }, got);
+            double t = (v == 0) ? best_of(1, [&] { return shared_map_with_critical(words, p); }, got)
+                     : (v == 1) ? best_of(1, [&] { return shared_map_with_lock(words, p); }, got)
+                     :            best_of(3, [&] { return map_per_thread(words, p); }, got);
             all_same = all_same && (got == expected);
             std::cout << (p == 1 ? names[v] : "                  ")
                       << std::setw(10) << p << "   " << std::setw(8) << t

@@ -36,7 +36,7 @@ The Apple clang compiler on macOS does not support OpenMP out of the box, so use
 | `05_fixed` | The same loop protected with `critical` and with `atomic`. Both totals are correct. |
 | `07_schedule` | A loop where later iterations take longer. With `schedule(static)` the thread holding the last block works much longer than the others; with `schedule(dynamic, 1)` the work evens out. Run it with as many threads as cores, for example `OMP_NUM_THREADS=2 ./07_schedule` on a 2-core machine. |
 | `08_speedup` | Estimates pi with 1, 2, 4 and 8 threads and prints the time, speedup and efficiency of each. Speedup stops growing once there are more threads than cores (`nproc`). |
-| `09_word_freq` | Counts word frequencies in a long generated text with `unordered_map` three ways: sequentially, with one shared map protected by a lock, and with one map per thread merged at the end. The parallel versions run with 1, 2 and 4 threads, and the table shows the time and speedup of each. |
+| `09_word_freq` | Counts word frequencies in a long generated text with `unordered_map`: sequentially, with one shared map protected by `critical`, with one shared map protected by a lock, and with one map per thread merged at the end. The parallel versions run with 1, 2 and 4 threads, and the table shows the time and speedup of each. `./09_word_freq race` runs the version with no protection at all: the count comes out wrong, or the program crashes or gets stuck, and it stops itself after 5 seconds. |
 
 ## Setting the number of threads
 
