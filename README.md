@@ -34,10 +34,9 @@ The Apple clang compiler on macOS does not support OpenMP out of the box, so use
 | `03_parallel_for` | Sixteen loop iterations split among the team. Each thread gets one block of consecutive iterations. |
 | `04_race` | Every thread adds 1 to the same counter. The total comes out short, and different on every run. |
 | `05_fixed` | The same loop protected with `critical` and with `atomic`. Both totals are correct. |
-| `06_reduction` | The same counter fixed three ways, `critical`, `atomic` and `reduction(+:counter)`, each timed. All three are correct; compare the times. |
 | `07_schedule` | A loop where later iterations take longer. With `schedule(static)` the thread holding the last block works much longer than the others; with `schedule(dynamic, 1)` the work evens out. Run it with as many threads as cores, for example `OMP_NUM_THREADS=2 ./07_schedule` on a 2-core machine. |
 | `08_speedup` | Estimates pi with 1, 2, 4 and 8 threads and prints the time, speedup and efficiency of each. Speedup stops growing once there are more threads than cores (`nproc`). |
-| `09_word_freq` | Counts word frequencies in a long generated text with `unordered_map`, once sequentially and once in parallel (each thread counts into its own map, then the maps are merged). |
+| `09_word_freq` | Counts word frequencies in a long generated text with `unordered_map` three ways: sequentially, with one shared map protected by a lock, and with one map per thread merged at the end. The parallel versions run with 1, 2 and 4 threads, and the table shows the time and speedup of each. |
 
 ## Setting the number of threads
 
@@ -51,4 +50,4 @@ OMP_NUM_THREADS=4 ./04_race
 
 The Makefile turns compiler optimization off for programs 01 to 05. With optimization on, the compiler can rewrite the loop in `04_race` so that each thread adds its whole share to the counter in one step, and the race becomes hard to see. Real programs are built with optimization on; the fix is still `critical`, `atomic`, or a reduction, never relying on the compiler.
 
-Programs 06 to 09 measure time, so the Makefile builds them with optimization on (`-O2`). Timing unoptimized code says little about real programs.
+Programs 07 to 09 measure time, so the Makefile builds them with optimization on (`-O2`). Timing unoptimized code says little about real programs.

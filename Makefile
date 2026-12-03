@@ -6,7 +6,7 @@ FASTFLAGS = -std=c++17 -Wall -O2 -fopenmp -pthread
 PROGRAMS = 01_hello_threads 02_hello_omp 03_parallel_for 04_race 05_fixed
 
 # Timing demos: built with -O2, since speed is what they measure
-TIMED = 06_reduction 07_schedule 08_speedup 09_word_freq
+TIMED = 07_schedule 08_speedup 09_word_freq
 
 all: $(PROGRAMS) $(TIMED)
 
